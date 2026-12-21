@@ -1,0 +1,13 @@
+bank_dbt:
+  target: dev
+  outputs:
+    dev:
+      type: bigquery
+      method: oauth
+      project: retail-lambda-lakehouse
+      dataset: banking_silver
+      threads: 4
+      location: us-central1
+      timeout_seconds: 300
+      priority: interactive
+      retries: 1

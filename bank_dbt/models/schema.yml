@@ -1,0 +1,86 @@
+version: 2
+
+sources:
+  - name: bronze
+    database: retail-lambda-lakehouse
+    schema: banking_bronze
+    tables:
+      - name: bronze_branches
+      - name: bronze_customers
+      - name: bronze_accounttypes
+      - name: bronze_accounts
+      - name: bronze_cards
+      - name: bronze_transactions
+      - name: bronze_employees
+      - name: bronze_loans
+      - name: bronze_loanpayments
+      - name: bronze_transactiontypes
+
+models:
+  - name: silver_branches
+    columns:
+      - name: BranchID
+        tests:
+          - unique
+          - not_null
+
+  - name: silver_accounts
+    columns:
+      - name: AccountID
+        tests:
+          - unique
+          - not_null
+
+  - name: silver_transactions
+    columns:
+      - name: TransactionID
+        tests:
+          - unique
+          - not_null
+      - name: AccountID
+        tests:
+          - not_null
+
+  - name: quarantine_txns
+    columns:
+      - name: TransactionID
+        tests:
+          - not_null
+      - name: rule_code
+        tests:
+          - not_null
+
+  - name: silver_loans
+    columns:
+      - name: LoanID
+        tests:
+          - unique
+          - not_null
+
+  - name: silver_loanpayments
+    columns:
+      - name: PaymentID
+        tests:
+          - unique
+          - not_null
+
+  - name: gold_top_customers
+    columns:
+      - name: CustomerID
+        tests:
+          - not_null
+          - unique
+
+  - name: gold_branch_performance
+    columns:
+      - name: BranchID
+        tests:
+          - not_null
+          - unique
+
+  - name: gold_loan_portfolio_health
+    columns:
+      - name: BranchID
+        tests:
+          - not_null
+          - unique
