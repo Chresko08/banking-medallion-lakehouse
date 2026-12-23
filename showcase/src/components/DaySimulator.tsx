@@ -23,7 +23,7 @@ const KEY_DYNAMIC_TABLES = TABLE_COUNTS.filter((t) =>
 );
 
 export function DaySimulator() {
-  const [selectedDay, setSelectedDay] = useState<DayKey>('DAY_2');
+  const [selectedDay, setSelectedDay] = useState<DayKey>('DAY_0');
   const [autoPlay, setAutoPlay] = useState(false);
 
   useEffect(() => {

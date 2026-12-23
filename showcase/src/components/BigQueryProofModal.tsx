@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   CheckCircle2,
@@ -23,6 +23,8 @@ export function BigQueryProofModal({ open, onClose }: BigQueryProofModalProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [zoom, setZoom] = useState<ZoomLevel>(1);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const dragState = useRef({ dragging: false, moved: false, startX: 0, startY: 0, scrollLeft: 0, scrollTop: 0 });
 
   const activeShot = PROOF_SCREENSHOTS[activeIndex] ?? PROOF_SCREENSHOTS[0];
 
@@ -56,6 +58,35 @@ export function BigQueryProofModal({ open, onClose }: BigQueryProofModalProps) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
 
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (zoom === 1 || !stageRef.current) return;
+    dragState.current = {
+      dragging: true,
+      moved: false,
+      startX: e.clientX,
+      startY: e.clientY,
+      scrollLeft: stageRef.current.scrollLeft,
+      scrollTop: stageRef.current.scrollTop,
+    };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragState.current.dragging || !stageRef.current) return;
+    const dx = e.clientX - dragState.current.startX;
+    const dy = e.clientY - dragState.current.startY;
+    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) dragState.current.moved = true;
+    stageRef.current.scrollLeft = dragState.current.scrollLeft - dx;
+    stageRef.current.scrollTop = dragState.current.scrollTop - dy;
+  };
+
+  const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (dragState.current.dragging) {
+      dragState.current.dragging = false;
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+  };
+
   return (
     <AnimatePresence>
       {open && activeShot && (
@@ -75,8 +106,8 @@ export function BigQueryProofModal({ open, onClose }: BigQueryProofModalProps) {
             onClick={(e) => e.stopPropagation()}
             className="glass-card relative flex h-[94vh] w-full max-w-[96vw] xl:max-w-7xl flex-col overflow-hidden rounded-3xl border border-slate-700/70 bg-slate-950/95 shadow-2xl"
           >
-            {/* Top Translucent Header Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/90 bg-slate-900/70 px-5 py-3.5 backdrop-blur-md">
+            {/* Top Toolbar — Prev/Next live here so nothing ever overlaps the screenshot */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/90 bg-slate-900/85 px-5 py-3.5 backdrop-blur-md">
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2.5">
                   <span className="font-mono text-[11px] font-semibold uppercase tracking-widest text-amber-300">
@@ -89,9 +120,32 @@ export function BigQueryProofModal({ open, onClose }: BigQueryProofModalProps) {
                 <p className="truncate text-xs text-slate-400">{activeShot.subtitle}</p>
               </div>
 
-              {/* Zoom & Navigation Controls */}
-              <div className="flex items-center gap-2">
-                <div className="flex items-center rounded-xl border border-slate-700/80 bg-slate-900/90 p-1">
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Slide Prev / Next Controls */}
+                <div className="flex items-center rounded-xl border border-slate-700/80 bg-slate-900 p-1">
+                  <button
+                    onClick={handlePrev}
+                    className="rounded-lg p-1.5 text-slate-300 transition hover:bg-slate-800 hover:text-white cursor-pointer"
+                    aria-label="Previous screenshot"
+                    title="Previous (←)"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <span className="px-2 font-mono text-xs text-slate-400">
+                    {activeIndex + 1}/{PROOF_SCREENSHOTS.length}
+                  </span>
+                  <button
+                    onClick={handleNext}
+                    className="rounded-lg p-1.5 text-slate-300 transition hover:bg-slate-800 hover:text-white cursor-pointer"
+                    aria-label="Next screenshot"
+                    title="Next (→)"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+
+                {/* Zoom Controls */}
+                <div className="flex items-center rounded-xl border border-slate-700/80 bg-slate-900 p-1">
                   <button
                     onClick={() => setZoom((z) => (z === 2 ? 1.5 : 1))}
                     disabled={zoom === 1}
@@ -123,7 +177,7 @@ export function BigQueryProofModal({ open, onClose }: BigQueryProofModalProps) {
                   href={activeShot.path}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-slate-700/80 bg-slate-900/90 px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-cyan-400/60 hover:text-white"
+                  className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-slate-700/80 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-cyan-400/60 hover:text-white"
                   title="Open original PNG in new tab"
                 >
                   <Maximize2 className="h-3.5 w-3.5" />
@@ -132,7 +186,7 @@ export function BigQueryProofModal({ open, onClose }: BigQueryProofModalProps) {
 
                 <button
                   onClick={onClose}
-                  className="rounded-xl border border-slate-700/80 bg-slate-900/90 p-2 text-slate-400 transition hover:bg-slate-800 hover:text-white cursor-pointer"
+                  className="rounded-xl border border-slate-700/80 bg-slate-900 p-2 text-slate-400 transition hover:bg-slate-800 hover:text-white cursor-pointer"
                   aria-label="Close modal"
                 >
                   <X className="h-4 w-4" />
@@ -140,24 +194,16 @@ export function BigQueryProofModal({ open, onClose }: BigQueryProofModalProps) {
               </div>
             </div>
 
-            {/* Large High-Resolution Stage */}
-            <div className="relative flex-1 overflow-auto bg-slate-950 p-3 sm:p-5">
-              {/* Prev / Next Floating Controls */}
-              <button
-                onClick={handlePrev}
-                className="fixed sm:absolute left-4 top-1/2 z-20 -translate-y-1/2 rounded-full border border-slate-700/80 bg-slate-900/85 p-2.5 text-slate-200 shadow-lg backdrop-blur-md transition hover:scale-105 hover:border-cyan-400/60 hover:text-white cursor-pointer"
-                aria-label="Previous screenshot"
-              >
-                <ChevronLeft className="h-5 w-5" />
-              </button>
-              <button
-                onClick={handleNext}
-                className="fixed sm:absolute right-4 top-1/2 z-20 -translate-y-1/2 rounded-full border border-slate-700/80 bg-slate-900/85 p-2.5 text-slate-200 shadow-lg backdrop-blur-md transition hover:scale-105 hover:border-cyan-400/60 hover:text-white cursor-pointer"
-                aria-label="Next screenshot"
-              >
-                <ChevronRight className="h-5 w-5" />
-              </button>
-
+            {/* Unobstructed High-Resolution Stage with Drag-to-Pan when Zoomed */}
+            <div
+              ref={stageRef}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              className={`relative flex-1 overflow-auto bg-slate-950 p-3 sm:p-5 select-none ${
+                zoom > 1 ? 'cursor-grab active:cursor-grabbing' : ''
+              }`}
+            >
               <div className="flex min-h-full w-full items-center justify-center">
                 {!failedImages[activeShot.id] ? (
                   <motion.img
@@ -167,17 +213,20 @@ export function BigQueryProofModal({ open, onClose }: BigQueryProofModalProps) {
                     transition={{ type: 'spring', bounce: 0, duration: 0.3 }}
                     src={activeShot.path}
                     alt={activeShot.title}
-                    onClick={cycleZoom}
+                    draggable={false}
+                    onClick={() => {
+                      if (!dragState.current.moved) cycleZoom();
+                    }}
                     onError={() =>
                       setFailedImages((prev) => ({ ...prev, [activeShot.id]: true }))
                     }
                     style={{
                       width: zoom === 1 ? '100%' : `${zoom * 100}%`,
                       maxWidth: zoom === 1 ? '100%' : 'none',
-                      maxHeight: zoom === 1 ? '66vh' : 'none',
+                      maxHeight: zoom === 1 ? '68vh' : 'none',
                     }}
-                    className={`rounded-xl border border-slate-800/90 object-contain shadow-2xl transition-all duration-200 ${
-                      zoom === 1 ? 'cursor-zoom-in' : 'cursor-zoom-out'
+                    className={`rounded-xl border border-slate-800/90 object-contain shadow-2xl ${
+                      zoom === 1 ? 'cursor-zoom-in' : ''
                     }`}
                   />
                 ) : (
@@ -194,15 +243,15 @@ export function BigQueryProofModal({ open, onClose }: BigQueryProofModalProps) {
               </div>
             </div>
 
-            {/* Bottom Verified Note + Thumbnail Filmstrip */}
-            <div className="border-t border-slate-800/90 bg-slate-900/80 px-5 py-3.5 backdrop-blur-md">
+            {/* Bottom Verified Note + Full-Label Thumbnail Filmstrip */}
+            <div className="border-t border-slate-800/90 bg-slate-900/85 px-5 py-3.5 backdrop-blur-md">
               <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div className="flex items-start gap-2 text-xs text-emerald-300/95">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>
                     {activeShot.verifiedNote}{' '}
                     <span className="text-slate-400">
-                      — Click image to zoom ({zoom === 1 ? 'Fit → 150% → 200%' : `${Math.round(zoom * 100)}%`}) or use ← / → keys.
+                      — Click to zoom ({zoom === 1 ? 'Fit → 150% → 200%' : `${Math.round(zoom * 100)}%, drag to pan`}) or use ← / → keys.
                     </span>
                   </span>
                 </div>
@@ -217,13 +266,13 @@ export function BigQueryProofModal({ open, onClose }: BigQueryProofModalProps) {
                           setZoom(1);
                           setActiveIndex(idx);
                         }}
-                        className={`group flex shrink-0 items-center gap-2.5 rounded-xl border px-2.5 py-1.5 text-left transition cursor-pointer ${
+                        className={`group flex shrink-0 items-center gap-2.5 rounded-xl border px-3 py-1.5 text-left transition cursor-pointer ${
                           isActive
                             ? 'border-cyan-400/80 bg-cyan-500/15 text-white'
                             : 'border-slate-800 bg-slate-950/70 text-slate-400 hover:border-slate-600 hover:text-slate-200'
                         }`}
                       >
-                        <div className="h-9 w-14 overflow-hidden rounded-md border border-slate-800 bg-slate-900">
+                        <div className="h-9 w-14 shrink-0 overflow-hidden rounded-md border border-slate-800 bg-slate-900">
                           {!failedImages[shot.id] && (
                             <img
                               src={shot.path}
@@ -232,7 +281,7 @@ export function BigQueryProofModal({ open, onClose }: BigQueryProofModalProps) {
                             />
                           )}
                         </div>
-                        <span className="max-w-[140px] truncate text-xs font-medium">
+                        <span className="whitespace-nowrap text-xs font-medium">
                           {shot.title}
                         </span>
                       </button>
